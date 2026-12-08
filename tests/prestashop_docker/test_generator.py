@@ -26,6 +26,7 @@ class GeneratorTestCase(TestCase):
             contents='''
             PS_VERSION: $ps_version
             CONTAINER_VERSION: $container_version
+            RUN gsutil cp $nightly_zip /tmp/prestashop.zip
             '''
         )
         self.fs.create_file(
@@ -167,6 +168,7 @@ class GeneratorTestCase(TestCase):
             )
             self.assertIn('PS_VERSION: nightly', content)
             self.assertIn('CONTAINER_VERSION: 7.2-alpine', content)
+            self.assertIn('RUN gsutil cp gs://prestashop-core-nightly/nightly.zip /tmp/prestashop.zip', content)
 
     def test_generate_nightly_92x_image(self):
         dockerfile = '/tmp/images/9.2.x/8.5-alpine/Dockerfile'
@@ -186,6 +188,11 @@ class GeneratorTestCase(TestCase):
 
             self.assertIn('PS_VERSION: 9.2.x', content)
             self.assertIn('CONTAINER_VERSION: 8.5-alpine', content)
+            self.assertIn(
+                'RUN gsutil cp `gsutil ls gs://prestashop-core-nightly/ | grep -E "$PS_VERSION.+\\.zip$" | tail -1` '
+                '/tmp/prestashop.zip',
+                content
+            )
 
     # def test_generate_branch_image(self):
     #     dockerfile = '/tmp/images/9.0.x/8.1-alpine/Dockerfile'
