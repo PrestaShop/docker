@@ -21,10 +21,15 @@ def get_unknown_php_versions(php_versions, versions, base_images):
     return [php for php in php_versions if php not in known]
 
 
-def get_ps_versions(versions, php_versions=None):
+def is_nightly(ps_version):
+    # Built from the archives the core uploads every night (develop and maintenance branches)
+    return ps_version == 'nightly' or ps_version.endswith('.x')
+
+
+def get_ps_versions(versions, php_versions=None, nightly_only=False):
     return [
         ps_version for ps_version, phps in versions.items()
-        if php_versions is None or set(phps) & set(php_versions)
+        if (php_versions is None or set(phps) & set(php_versions)) and (not nightly_only or is_nightly(ps_version))
     ]
 
 
@@ -45,6 +50,7 @@ def main():
     group = parser.add_mutually_exclusive_group()
     group.add_argument('--base', action='store_true', help='List base images instead of PrestaShop versions')
     group.add_argument('--php-for', metavar='PS_VERSION', help='Print the PHP versions to build for this PrestaShop version')
+    group.add_argument('--nightly', action='store_true', help='Only list nightly and branch (e.g. 9.2.x) PrestaShop versions')
     args = parser.parse_args()
 
     base_images = [d for d in os.listdir(BASE_IMAGES_DIR) if os.path.isdir(os.path.join(BASE_IMAGES_DIR, d))]
@@ -63,7 +69,7 @@ def main():
             sys.exit('Unknown PrestaShop version: {}'.format(args.php_for))
         print(' '.join(get_php_versions_for(args.php_for, VERSIONS, php_versions)))
     else:
-        print(json.dumps(get_ps_versions(VERSIONS, php_versions)))
+        print(json.dumps(get_ps_versions(VERSIONS, php_versions, args.nightly)))
 
 
 if __name__ == '__main__':

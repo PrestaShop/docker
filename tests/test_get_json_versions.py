@@ -11,6 +11,7 @@ from get_json_versions import (
     get_php_versions_for,
     get_ps_versions,
     get_unknown_php_versions,
+    is_nightly,
     parse_php_versions,
 )
 from versions import VERSIONS as REAL_VERSIONS
@@ -38,6 +39,13 @@ class GetJsonVersionsTestCase(TestCase):
         self.assertEqual(['1.7.8.0', '8.2.x'], get_ps_versions(VERSIONS, ['7.4']))
         self.assertEqual(['nightly'], get_ps_versions(VERSIONS, ['8.5']))
         self.assertEqual([], get_ps_versions(VERSIONS, ['8.4']))
+
+    def test_nightly_ps_versions(self):
+        self.assertTrue(is_nightly('nightly'))
+        self.assertTrue(is_nightly('9.2.x'))
+        self.assertFalse(is_nightly('9.0.0-1.0-classic'))
+        self.assertEqual(['8.2.x', 'nightly'], get_ps_versions(VERSIONS, nightly_only=True))
+        self.assertEqual(['nightly'], get_ps_versions(VERSIONS, ['8.5'], True))
 
     def test_php_versions_for(self):
         self.assertEqual(['7.4', '8.1'], get_php_versions_for('8.2.x', VERSIONS))
@@ -79,6 +87,11 @@ class GetJsonVersionsCliTestCase(TestCase):
 
     def test_ps_versions_filtered_by_php(self):
         self.assertEqual(['1.7.8.0', '8.2.x'], json.loads(self.run_cli('--php', '7.4')))
+
+    def test_nightly_ps_versions(self):
+        self.assertEqual(['8.2.x', 'nightly'], json.loads(self.run_cli('--nightly')))
+        self.assertEqual(['8.2.x', 'nightly'], json.loads(self.run_cli('--php', 'all', '--nightly')))
+        self.assertEqual(['nightly'], json.loads(self.run_cli('--php', '8.5', '--nightly')))
 
     def test_base_images(self):
         self.assertEqual(sorted(BASE_IMAGES), json.loads(self.run_cli('--base')))
