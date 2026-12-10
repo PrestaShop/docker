@@ -7,6 +7,7 @@ from prestashop_docker.version_manager import VersionManager
 
 class Generator:
     NIGHTLY = 'nightly'
+    NIGHTLY_BUCKET = 'gs://prestashop-core-nightly'
 
     def __init__(self, distribution_api, directory_path, template, nightly_template, branch_template):
         """Constructor
@@ -42,6 +43,23 @@ class Generator:
                 raise
             pass
 
+    def get_nightly_zip(self, ps_version):
+        """Get the GCS source of the archive built every night from a branch
+
+        @param ps_version: PrestaShop version (nightly or a branch like 9.2.x)
+        @type ps_version: str
+        @return: gsutil source, or a command substitution resolving it
+        @rtype: str
+        """
+        # The dated archives are named after the branch and its version
+        # (YYYY-MM-DD-develop-prestashop_9.3.0.zip), so "nightly.+\.zip" never matched the
+        # develop ones (it picked nightly_9.2.x.zip). nightly.zip is the alias of the last
+        # one, whatever the version. Branches keep their latest dated archive.
+        if ps_version == self.NIGHTLY:
+            return '{}/nightly.zip'.format(self.NIGHTLY_BUCKET)
+
+        return '`gsutil ls {}/ | grep -E "$PS_VERSION.+\\.zip$" | tail -1`'.format(self.NIGHTLY_BUCKET)
+
     def generate_image(self, ps_version, container_version):
         """Generate Dockerfile image
 
@@ -61,6 +79,8 @@ class Generator:
         file_path = path.join(directory_path, 'Dockerfile')
         parsed_version = self.version_manager.get_version_from_string(ps_version)
         split_version = self.version_manager.split_prestashop_version(ps_version)
+
+        nightly_zip = self.get_nightly_zip(ps_version)
 
         template = self.nightly_template if (
             ps_version == self.NIGHTLY
@@ -92,7 +112,8 @@ class Generator:
                         'branch_version': branch_version,
                         'container_version': container_version,
                         'node_version': node_version,
-                        'ps_url': ps_url
+                        'ps_url': ps_url,
+                        'nightly_zip': nightly_zip
                     }
                 )
             )

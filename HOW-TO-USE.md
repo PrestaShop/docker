@@ -85,6 +85,10 @@ options:
 
 The `Publish images` workflow runs on each merge to `master` and only rebuilds images whose files changed (any change in `base/` rebuilds everything).
 
+The `Publish nightly images` workflow runs every night at 05:00 UTC, once the nightly UI campaigns of the core (from 23:30 to about 04:30 UTC) have freed the runners, to force push the images built from the core nightly archives: `nightly` (develop) and the branches like `9.2.x`, for every PHP version. The base images are not rebuilt. An image is only rebuilt when its branch got new commits between the archive it ships (the last one uploaded before its push on Docker Hub) and the last archive of the bucket, which `get_nightly_changes.py` checks with the GitHub API. When a date cannot be read, the image is rebuilt.
+
+On the last publication (November 2026), building and pushing all the PHP versions of an image took about 32 minutes for `nightly`, 19 minutes for `9.2.x` and 29 minutes for `8.2.x`, two images at a time.
+
 To force a rebuild without a commit, members of the `prestashop-sa` team can run the `Publish images manually` workflow from the Actions tab:
 
 - `php_versions`: `all`, or a comma separated list like `8.1,8.4`
@@ -97,6 +101,8 @@ All selected images are force pushed, even if their tag already exists on Docker
 ./get_json_versions.py --php 8.1,8.4 --base          # base images
 ./get_json_versions.py --php 8.1,8.4                 # PrestaShop versions
 ./get_json_versions.py --php 8.1,8.4 --php-for 9.2.x # PHP versions built for one PrestaShop version
+./get_json_versions.py --php all --nightly           # PrestaShop versions rebuilt every night
+./get_json_versions.py --php all --nightly | ./get_nightly_changes.py   # ... among them, the ones with new commits
 ```
 
 ## Using docker compose

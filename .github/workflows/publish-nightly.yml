@@ -1,0 +1,85 @@
+---
+name: Publish nightly images
+
+on:
+  # Rebuild the nightly and branch (e.g. 9.2.x) images from the archives the core uploads at
+  # 23:30 UTC, once its nightly UI campaigns (until about 04:30 UTC) have freed the runners
+  schedule:
+    - cron: '0 5 * * *'
+
+# Shared with publish.yml and publish-manual.yml so two runs never force push the same tags at the same time
+concurrency:
+  group: publish-images
+
+jobs:
+  list_images:
+    runs-on: ubuntu-24.04
+    outputs:
+      versions: ${{ steps.set-versions.outputs.versions }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: 3.9
+      - id: set-versions
+        env:
+          DOCKER_REPOSITORY: ${{ vars.DOCKER_REPOSITORY }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          # Only the nightly versions whose branch got new commits in its last archive
+          versions=$(./get_json_versions.py --nightly | ./get_nightly_changes.py)
+          echo "PrestaShop versions: $versions"
+          echo "versions=$versions" >> "$GITHUB_OUTPUT"
+
+  publish_prestashop:
+    runs-on: ubuntu-24.04
+    needs: list_images
+    if: ${{ needs.list_images.outputs.versions != '[]' }}
+    strategy:
+      max-parallel: 2
+      fail-fast: false
+      matrix:
+        ps-version: ${{ fromJson(needs.list_images.outputs.versions) }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Free Disk Space (Ubuntu)
+        uses: jlumbroso/free-disk-space@main
+        with:
+          tool-cache: false
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: true
+          docker-images: true
+          swap-storage: true
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Enable multi-platform builds
+        uses: docker/setup-buildx-action@v3
+        with:
+          name: container
+          version: latest
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: 3.9
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Login to Docker Hub
+        uses: docker/login-action@v2
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Build and force push Docker images
+        env:
+          DOCKER_REPOSITORY: ${{ vars.DOCKER_REPOSITORY }}
+          PS_VERSION: ${{ matrix.ps-version }}
+        run: ./prestashop_docker.py --quiet tag push "$PS_VERSION" --force
