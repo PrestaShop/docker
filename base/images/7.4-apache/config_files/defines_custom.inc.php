@@ -23,10 +23,10 @@
  * @copyright Since 2007 PrestaShop SA and Contributors
  * @license   https://opensource.org/licenses/OSL-3.0 Open Software License (OSL 3.0)
  */
-if ((bool) getenv('PS_DEV_MODE')) {
+if ((bool) getenv('PS_DEV_MODE') && !defined('_PS_MODE_DEV_')) {
     define('_PS_MODE_DEV_', (bool) getenv('PS_DEV_MODE'));
 }
 // FYI: Defining env var _PS_HOST_MODE_ as true also works natively
-if ((bool) getenv('PS_HOST_MODE')) {
+if ((bool) getenv('PS_HOST_MODE') && !defined('_PS_HOST_MODE_')) {
     define('_PS_HOST_MODE_', (bool) getenv('PS_HOST_MODE'));
 }
